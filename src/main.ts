@@ -5,6 +5,7 @@ import type { Species, Tweaks } from './engine/types';
 import { World } from './engine/world';
 import { localStore } from './platform/storage';
 import { createClock } from './ui/clock';
+import { dailyPick, dayKey, type ManualPick, startAnimal } from './ui/daily';
 import { createHint } from './ui/hint';
 import { createLoop } from './ui/loop';
 import { bindNumberKeys, createPicker } from './ui/picker';
@@ -45,6 +46,7 @@ const firstOrNone = species[0];
 if (!firstOrNone) throw new Error('no animals are registered');
 // a typed copy, so select() below (a hoisted function) keeps the narrowing
 const first: Species = firstOrNone;
+const ids = species.map((s) => s.id);
 
 // ---------- clock, date and greeting ----------
 const clock = createClock({
@@ -84,18 +86,22 @@ const panel = createTweaksPanel({
       renderer.showGrid = page.grid;
       renderer.drawGrid();
     },
-    daily() {}, // the animal of the day arrives in a later change
+    daily(on) {
+      if (on) select(dailyPick(new Date(), ids));
+    },
     saver: () => loop.wake(),
     name: () => clock.tick(),
   },
 });
 const hint = createHint(byId('hint'));
-const picker = createPicker(byId('species'), species, select);
+const picker = createPicker(byId('species'), species, (id) => select(id, true));
 bindNumberKeys(species, select);
 
-function select(id: string): void {
+// byHand: picked in the picker. With the animal of the day on, such a pick lasts until midnight.
+function select(id: string, byHand = false): void {
   const sp = getSpecies(id) ?? first;
   store.set('species', sp.id);
+  if (byHand && page.daily) store.set('manual', { day: dayKey(new Date()), id: sp.id } satisfies ManualPick);
   // tweaks are stored as the difference from the defaults
   const defs = defaultsFor(sp);
   const tweaks: Tweaks = Object.assign({}, defs, store.get<Partial<Tweaks>>(`tw:${sp.id}`, {}));
@@ -104,7 +110,22 @@ function select(id: string): void {
   hint.species(sp);
   panel.show(sp, tweaks, defs);
 }
-select(store.get('species', first.id));
+// ---------- animal of the day ----------
+const openingAnimal = (): string =>
+  startAnimal(new Date(), ids, {
+    daily: page.daily,
+    species: store.get('species', first.id),
+    manual: store.get<ManualPick | null>('manual', null),
+  });
+select(openingAnimal());
+// at midnight with the page open, move on to the next day's animal
+let shownDay = dayKey(new Date());
+setInterval(() => {
+  const today = dayKey(new Date());
+  if (today === shownDay) return;
+  shownDay = today;
+  if (page.daily) select(openingAnimal());
+}, 1000);
 
 // ---------- pointer ----------
 fx.addEventListener('pointerdown', (e) => world.click(e.clientX / world.cs, e.clientY / world.cs));
