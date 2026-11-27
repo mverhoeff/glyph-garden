@@ -8,6 +8,7 @@ import { createClock } from './ui/clock';
 import { createHint } from './ui/hint';
 import { createLoop } from './ui/loop';
 import { bindNumberKeys, createPicker } from './ui/picker';
+import { createSearch } from './ui/search';
 import { createTweaksPanel } from './ui/tweaks/panel';
 import { defaultsFor } from './ui/tweaks/schema';
 
@@ -52,6 +53,21 @@ const clock = createClock({
   greet: byId('greet'),
   // a stored null (cleared by hand) counts as no name
   name: () => store.get<string | null>('name', '') ?? '',
+});
+
+// ---------- search ----------
+const engineButton = byId('engine');
+const engineLabel = engineButton.querySelector('span');
+if (!engineLabel) throw new Error('#engine has no label span');
+createSearch({
+  form: byId<HTMLFormElement>('search'),
+  box: byId<HTMLTextAreaElement>('q'),
+  engineButton,
+  engineLabel,
+  store,
+  go: (url) => {
+    location.href = url;
+  },
 });
 
 // ---------- picker and tweaks ----------
