@@ -7,6 +7,7 @@ import { localStore } from './platform/storage';
 import { createHint } from './ui/hint';
 import { createLoop } from './ui/loop';
 import { bindNumberKeys, createPicker } from './ui/picker';
+import { createTweaksPanel } from './ui/tweaks/panel';
 import { defaultsFor } from './ui/tweaks/schema';
 
 declare global {
@@ -42,7 +43,14 @@ if (!firstOrNone) throw new Error('no animals are registered');
 // a typed copy, so select() below (a hoisted function) keeps the narrowing
 const first: Species = firstOrNone;
 
-// ---------- picker ----------
+// ---------- picker and tweaks ----------
+const panel = createTweaksPanel({
+  panel: byId('tweaks'),
+  tip: byId('tip'),
+  button: byId('tweaksBtn'),
+  store,
+  world,
+});
 const hint = createHint(byId('hint'));
 const picker = createPicker(byId('species'), species, select);
 bindNumberKeys(species, select);
@@ -51,10 +59,12 @@ function select(id: string): void {
   const sp = getSpecies(id) ?? first;
   store.set('species', sp.id);
   // tweaks are stored as the difference from the defaults
-  const tweaks: Tweaks = Object.assign({}, defaultsFor(sp), store.get<Partial<Tweaks>>(`tw:${sp.id}`, {}));
+  const defs = defaultsFor(sp);
+  const tweaks: Tweaks = Object.assign({}, defs, store.get<Partial<Tweaks>>(`tw:${sp.id}`, {}));
   world.use(sp, tweaks);
   picker.mark(sp.id);
   hint.species(sp);
+  panel.show(sp, tweaks, defs);
 }
 select(store.get('species', first.id));
 
