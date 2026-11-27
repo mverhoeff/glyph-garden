@@ -4,6 +4,7 @@ import { getSpecies } from './engine/registry';
 import type { Species, Tweaks } from './engine/types';
 import { World } from './engine/world';
 import { localStore } from './platform/storage';
+import { createClock } from './ui/clock';
 import { createHint } from './ui/hint';
 import { createLoop } from './ui/loop';
 import { bindNumberKeys, createPicker } from './ui/picker';
@@ -44,6 +45,15 @@ if (!firstOrNone) throw new Error('no animals are registered');
 // a typed copy, so select() below (a hoisted function) keeps the narrowing
 const first: Species = firstOrNone;
 
+// ---------- clock, date and greeting ----------
+const clock = createClock({
+  clock: byId('clock'),
+  date: byId('date'),
+  greet: byId('greet'),
+  // a stored null (cleared by hand) counts as no name
+  name: () => store.get<string | null>('name', '') ?? '',
+});
+
 // ---------- picker and tweaks ----------
 const panel = createTweaksPanel({
   panel: byId('tweaks'),
@@ -60,7 +70,7 @@ const panel = createTweaksPanel({
     },
     daily() {}, // the animal of the day arrives in a later change
     saver: () => loop.wake(),
-    name() {}, // the greeting arrives in a later change
+    name: () => clock.tick(),
   },
 });
 const hint = createHint(byId('hint'));
