@@ -1,8 +1,12 @@
 import { registerAnimals } from './animals';
 import { Renderer } from './engine/renderer';
+import { getSpecies } from './engine/registry';
+import type { Species, Tweaks } from './engine/types';
 import { World } from './engine/world';
 import { localStore } from './platform/storage';
+import { createHint } from './ui/hint';
 import { createLoop } from './ui/loop';
+import { bindNumberKeys, createPicker } from './ui/picker';
 import { defaultsFor } from './ui/tweaks/schema';
 
 declare global {
@@ -33,9 +37,26 @@ const fitView = (): void => renderer.resize(innerWidth, innerHeight, page.cell);
 fitView();
 addEventListener('resize', fitView);
 
-const first = species[0];
-if (!first) throw new Error('no animals are registered');
-world.use(first, defaultsFor(first));
+const firstOrNone = species[0];
+if (!firstOrNone) throw new Error('no animals are registered');
+// a typed copy, so select() below (a hoisted function) keeps the narrowing
+const first: Species = firstOrNone;
+
+// ---------- picker ----------
+const hint = createHint(byId('hint'));
+const picker = createPicker(byId('species'), species, select);
+bindNumberKeys(species, select);
+
+function select(id: string): void {
+  const sp = getSpecies(id) ?? first;
+  store.set('species', sp.id);
+  // tweaks are stored as the difference from the defaults
+  const tweaks: Tweaks = Object.assign({}, defaultsFor(sp), store.get<Partial<Tweaks>>(`tw:${sp.id}`, {}));
+  world.use(sp, tweaks);
+  picker.mark(sp.id);
+  hint.species(sp);
+}
+select(store.get('species', first.id));
 
 // ---------- pointer ----------
 fx.addEventListener('pointerdown', (e) => world.click(e.clientX / world.cs, e.clientY / world.cs));
@@ -65,6 +86,7 @@ const loop = createLoop({
     renderer.render();
   },
   saver: () => page.saver,
+  onPause: (paused) => hint.paused(paused),
 });
 loop.start();
 
