@@ -14,6 +14,25 @@ export interface TweaksPanelOptions {
   button: HTMLElement; // the Tweaks chip that opens and closes the panel
   store: SettingsStore;
   world: TweakTarget;
+  page: PageSettings; // read and updated in place; the panel also stores each change
+  onPage: PageHooks;
+}
+
+// Settings for the whole page rather than one animal.
+export interface PageSettings {
+  cell: number;
+  grid: boolean;
+  daily: boolean;
+  saver: boolean;
+}
+
+// What to do after a page setting changed and was stored.
+export interface PageHooks {
+  cell(): void;
+  grid(): void;
+  daily(on: boolean): void;
+  saver(): void;
+  name(): void;
 }
 
 export interface TweaksPanel {
@@ -157,11 +176,115 @@ export function createTweaksPanel(opts: TweaksPanelOptions): TweaksPanel {
     });
   }
 
+  function resetTweaks(sp: Species, T: Tweaks, defs: Tweaks): void {
+    // T is the object the world holds, so it is emptied and refilled rather than replaced
+    for (const k of Object.keys(T)) Reflect.deleteProperty(T, k);
+    Object.assign(T, defs);
+    saveTweaks(sp, T, defs);
+    world.recolor();
+    world.sync();
+    build(sp, T, defs);
+  }
+
+  function copyButton(sp: Species, T: Tweaks): HTMLButtonElement {
+    const copy = headButton('Copy', `Copy the ${sp.label.toLowerCase()} settings as text`, () => {
+      const text = JSON.stringify({ animal: sp.id, tweaks: T }, null, 2),
+        done = (ok: boolean): void => {
+          copy.textContent = ok ? 'Copied' : 'Failed';
+          setTimeout(() => {
+            copy.textContent = 'Copy';
+          }, 1200);
+        };
+      // the clipboard API can be missing (insecure context) or throw, as well as reject
+      try {
+        navigator.clipboard.writeText(text).then(
+          () => done(true),
+          () => done(false),
+        );
+      } catch {
+        done(false);
+      }
+    });
+    return copy;
+  }
+
+  function pageRows(): HTMLElement[] {
+    const { page, onPage } = opts;
+    const nameRow = el('label', 'row field');
+    nameRow.append(el('span', 'name', 'Your name'));
+    const nameIn = input('text');
+    nameIn.maxLength = 30;
+    nameIn.placeholder = 'optional';
+    nameIn.value = store.get('name', '');
+    nameIn.addEventListener('input', () => {
+      store.set('name', nameIn.value);
+      onPage.name();
+    });
+    nameRow.append(nameIn);
+    return [
+      el('div', 'section', 'Page'),
+      sliderRow(
+        {
+          label: 'Cell size',
+          min: 6,
+          max: 18,
+          step: 1,
+          int: true,
+          tip: 'The size of one grid square, in pixels.',
+          reset: () => 10,
+        },
+        () => page.cell,
+        (v) => {
+          page.cell = v;
+          store.set('cell', v);
+          onPage.cell();
+        },
+      ),
+      toggleRow(
+        { label: 'Show grid', tip: 'Draw the faint grid lines behind everything.' },
+        () => page.grid,
+        (v) => {
+          page.grid = v;
+          store.set('grid', v);
+          onPage.grid();
+        },
+      ),
+      toggleRow(
+        {
+          label: 'Animal of the day',
+          tip: 'Opens with a different animal each day. If you pick one yourself, it stays until midnight.',
+        },
+        () => page.daily,
+        (v) => {
+          page.daily = v;
+          store.set('daily', v);
+          store.set('manual', null);
+          onPage.daily(v);
+        },
+      ),
+      toggleRow(
+        {
+          label: 'Battery saver',
+          tip: 'Draws 30 times a second instead of 60, and pauses after a minute without input.',
+        },
+        () => page.saver,
+        (v) => {
+          page.saver = v;
+          store.set('saver', v);
+          onPage.saver();
+        },
+      ),
+      nameRow,
+    ];
+  }
+
   function build(sp: Species, T: Tweaks, defs: Tweaks): void {
     const frag = document.createDocumentFragment();
     const head = el('div', 'phead');
     head.append(
       el('span', 'ptitle', 'Tweaks'),
+      copyButton(sp, T),
+      headButton('Reset', `Reset the ${sp.label.toLowerCase()} settings`, () => resetTweaks(sp, T, defs)),
       headButton('✕', 'Close', () => button.click()),
     );
     frag.append(head);
@@ -169,6 +292,7 @@ export function createTweaksPanel(opts: TweaksPanelOptions): TweaksPanel {
       frag.append(el('div', 'section', title));
       for (const it of items) frag.append(itemRow(sp, T, defs, it));
     }
+    frag.append(...pageRows());
     panel.replaceChildren(frag);
   }
 

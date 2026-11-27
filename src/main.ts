@@ -28,6 +28,7 @@ const page = {
   cell: store.get('cell', 10),
   grid: store.get('grid', true),
   saver: store.get('saver', false),
+  daily: store.get('daily', false),
 };
 
 const species = registerAnimals();
@@ -50,6 +51,17 @@ const panel = createTweaksPanel({
   button: byId('tweaksBtn'),
   store,
   world,
+  page,
+  onPage: {
+    cell: fitView,
+    grid() {
+      renderer.showGrid = page.grid;
+      renderer.drawGrid();
+    },
+    daily() {}, // the animal of the day arrives in a later change
+    saver: () => loop.wake(),
+    name() {}, // the greeting arrives in a later change
+  },
 });
 const hint = createHint(byId('hint'));
 const picker = createPicker(byId('species'), species, select);
