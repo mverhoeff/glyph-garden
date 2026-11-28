@@ -213,7 +213,7 @@ export interface SpeciesDef extends SpeciesHooks {
   id: string;
   label: string;
   dot?: string; // picker colour
-  hint?: string;
+  hint?: string; // kept from the prototype's species blocks; the page doesn't show it, so interactions stay a discovery
   count?: number; // how many at density 1 on a 1440 x 800 screen
   radius?: number; // sampling radius in body units
   unit?: number; // body units per cell at full size

@@ -6,7 +6,6 @@ import { World } from './engine/world';
 import { localStore } from './platform/storage';
 import { createClock } from './ui/clock';
 import { dailyPick, dayKey, type ManualPick, startAnimal } from './ui/daily';
-import { createHint } from './ui/hint';
 import { createLoop } from './ui/loop';
 import { bindNumberKeys, createPicker } from './ui/picker';
 import { createSearch } from './ui/search';
@@ -93,7 +92,6 @@ const panel = createTweaksPanel({
     name: () => clock.tick(),
   },
 });
-const hint = createHint(byId('hint'));
 const picker = createPicker(byId('species'), species, (id) => select(id, true));
 bindNumberKeys(species, select);
 
@@ -107,7 +105,6 @@ function select(id: string, byHand = false): void {
   const tweaks: Tweaks = Object.assign({}, defs, store.get<Partial<Tweaks>>(`tw:${sp.id}`, {}));
   world.use(sp, tweaks);
   picker.mark(sp.id);
-  hint.species(sp);
   panel.show(sp, tweaks, defs);
 }
 // ---------- animal of the day ----------
@@ -155,7 +152,6 @@ const loop = createLoop({
     renderer.render();
   },
   saver: () => page.saver,
-  onPause: (paused) => hint.paused(paused),
 });
 loop.start();
 

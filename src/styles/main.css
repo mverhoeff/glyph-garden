@@ -43,8 +43,7 @@ canvas {
 .chip,
 .panel,
 .tip,
-.center,
-.hint {
+.center {
   z-index: 2;
 }
 button {
@@ -431,15 +430,6 @@ h1 {
 .send:hover {
   background: rgba(255, 255, 255, 0.22);
   color: #fff;
-}
-
-.hint {
-  position: fixed;
-  left: 14px;
-  bottom: 11px;
-  color: #4d515b;
-  pointer-events: none;
-  font: 10px var(--mono);
 }
 
 @media (max-width: 720px) {
