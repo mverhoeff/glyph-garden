@@ -13,6 +13,7 @@ export interface LoopOptions {
 
 export interface Loop {
   start(): void;
+  stop(): void; // stop drawing, even on input, until start() is called again (used by the browser tests)
   wake(): void; // count as input: restarts a paused loop
   isPaused(): boolean;
 }
@@ -20,7 +21,10 @@ export interface Loop {
 export function createLoop(opts: LoopOptions): Loop {
   let last = 0,
     lastInput = 0,
-    paused = false;
+    paused = false,
+    stopped = false,
+    listening = false,
+    raf = 0;
 
   function frame(now: number): void {
     if (opts.saver()) {
@@ -31,32 +35,40 @@ export function createLoop(opts: LoopOptions): Loop {
         return;
       }
       if (now - last < SAVER_FRAME_MS) {
-        requestAnimationFrame(frame);
+        raf = requestAnimationFrame(frame);
         return;
       }
     }
     const dt = Math.min(MAX_DT, (now - last) / 1000);
     last = now;
     opts.frame(dt);
-    requestAnimationFrame(frame);
+    raf = requestAnimationFrame(frame);
   }
 
   function wake(): void {
     lastInput = performance.now();
-    if (paused) {
+    if (paused && !stopped) {
       paused = false;
       last = lastInput;
       opts.onPause?.(false);
-      requestAnimationFrame(frame);
+      raf = requestAnimationFrame(frame);
     }
   }
 
   return {
     start() {
+      cancelAnimationFrame(raf);
+      stopped = paused = false;
       last = lastInput = performance.now();
-      for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel'])
-        addEventListener(ev, wake, { passive: true });
-      requestAnimationFrame(frame);
+      if (!listening)
+        for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel'])
+          addEventListener(ev, wake, { passive: true });
+      listening = true;
+      raf = requestAnimationFrame(frame);
+    },
+    stop() {
+      stopped = true;
+      cancelAnimationFrame(raf);
     },
     wake,
     isPaused: () => paused,

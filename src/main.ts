@@ -6,7 +6,7 @@ import { World } from './engine/world';
 import { localStore } from './platform/storage';
 import { createClock } from './ui/clock';
 import { dailyPick, dayKey, type ManualPick, startAnimal } from './ui/daily';
-import { createLoop } from './ui/loop';
+import { createLoop, type Loop } from './ui/loop';
 import { bindNumberKeys, createPicker } from './ui/picker';
 import { createSearch } from './ui/search';
 import { createTweaksPanel } from './ui/tweaks/panel';
@@ -15,7 +15,7 @@ import { defaultsFor } from './ui/tweaks/schema';
 declare global {
   interface Window {
     // The one global: a handle for the browser console and the browser tests.
-    glyphGarden?: { world: World };
+    glyphGarden?: { world: World; renderer: Renderer; loop: Loop };
   }
 }
 
@@ -155,4 +155,4 @@ const loop = createLoop({
 });
 loop.start();
 
-window.glyphGarden = { world };
+window.glyphGarden = { world, renderer, loop };
